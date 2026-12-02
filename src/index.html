@@ -36,6 +36,10 @@
   input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   input[type=number] { -moz-appearance: textfield; }
 </style>
+<!-- 御見積書の部品（window.TaiyoEstimate）：見積書作成の御見積書を、特定福祉用具の「販売見積書」と同じ形で印刷・PDF・Excel にする。
+     リポジトリ直下の taiyo-estimate.js（ビルドで消さない・同梱しない。index.html と同じフォルダに置く）。
+     ビルド元：akamar08taiyo-bot/- のブランチ claude/care-insurance-auto-transfer-3z0c9n の src/kit/estimate.tsx・src/tokutei/estimateDoc.ts（npm run build:kit → dist-kit/taiyo-estimate.js） -->
+<script src="taiyo-estimate.js"></script>
 </head>
 <body class="bg-sky-50">
 <div id="root">
@@ -1559,8 +1563,9 @@ const xlLetterSpace = (s) => {
   }).join('');
 };
 
-// 見積書（kind='quote'）・発注書（'order'）の Excel。印刷の buildQuoteHtml／buildFacilityOrderHtml と同じ m を受け取り、
-// 同じ並び・大きさ・配色で書く。頭の部分（題名・宛名・御見積金額・右の枠）は印刷と同じ位置（横は mm・縦は pt）に置き、
+// 発注書（kind='order'）の Excel。印刷の buildFacilityOrderHtml と同じ m を受け取り、同じ並び・大きさ・配色で書く。
+// 見積書は 2026-12-02 から taiyo-estimate.js の御見積書（buildQuoteEstimateDoc）になり、画面からは 'quote' では呼ばない
+// （kind='quote' の分かれ道は、発注書の出力を1字も変えないために残している。以前の御見積書の Excel の形）。頭の部分（題名・宛名・御見積金額・右の枠）は印刷と同じ位置（横は mm・縦は pt）に置き、
 // その境目と表の列の境目をあわせた行・列を作って、1つの枠は必要なセルをつなげて（結合して）作る。
 // 金額・小計・消費税・合計は計算式（開いた時点の値は印刷と同じ。Excel で数量や単価を直すと計算し直される）。
 function buildDocXlsx(kind, m) {
@@ -2227,98 +2232,65 @@ function buildFacilityOrderHtml(m) {
 }
 
 /* ============================================================
-   印刷: 御見積書（taiyo-mitsumori の書式に準拠）
+   御見積書（お客様に出す見積書）— 特定福祉用具の「販売見積書」と同じ形（会社の見積書の原本 mitsumori.xltx）で、印刷・PDF・Excel を作る。
+   形と書き込みは taiyo-estimate.js（window.TaiyoEstimate。リポジトリ直下に置いて <script src> で読む）がする。ここでは見積書の中身（EstimateDoc）を作るだけ。
+   ユーザーの指示「他の太陽ポータル内のアプリも、申請書アプリの見積もりの形式や幅、色合いと全く同じ形にする。最も見やすく認識がしやすいし。綺麗」（2026-12-02）。
+   発注書・社内用・価格改定・レポートはこれまでの形のまま
 ============================================================ */
-function buildQuoteHtml(m) {
-  const th = 'background:#dbeafe;color:#1e3a8a;font-size:8.5pt;padding:1.6mm 2mm;border:1px solid #93c5fd;font-weight:bold;';
-  const td = 'padding:1.8mm 2mm;border:1px solid #bfdbfe;font-size:9.5pt;';
-  const tdR = td + 'text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;';
-  const sp = m.showPrices;
-  const sc = m.showCaseSize !== false;
-  const scat = m.showCat !== false;   // カテゴリ列の表示（デフォルトON）
-  const sin = !!m.showItemNote;       // 商品ごとの備考（画面のトグルに従う。既定は非表示）
-  const st = m.showTotal !== false;   // 合計金額の表示（単価・明細金額とは独立したトグル）
-  const qn = (q) => (Number(q) || 0);
-  const ed = 'class="editable" contenteditable="true"';
-  // 品目・数量・単位の3列が基本。カテゴリ/入数/(単価+金額)は表示時のみ加算する
-  const quoteColCount = 3 + (scat ? 1 : 0) + (sc ? 1 : 0) + (sp ? 2 : 0);
-  const rows = m.items.map((it, i) => {
-    if (it.isSpacer) return `<tr style="height:6mm;"><td colspan="${quoteColCount}" style="border:1px solid #bfdbfe;border-left:none;border-right:none;"></td></tr>`;
-    return `
-    <tr style="background:${i % 2 === 1 ? '#f8fbff' : '#fff'}">
-      ${scat ? `<td style="${td}font-size:8pt;color:#2563eb;font-weight:bold;" ${ed}>${escapeHTML(it.cat || '')}</td>` : ''}
-      <td style="${td}overflow-wrap:anywhere;">
-        <div ${ed}>${escapeHTML(it.name)}</div>
-        ${sin && it.note ? `<div style="margin-top:0.5mm;font-size:7.5pt;color:#6b7280;" ${ed}>${escapeHTML(it.note)}</div>` : ''}
-      </td>
-      ${sc ? `<td style="${td}text-align:center;" ${ed}>${escapeHTML(it.caseSize || '')}</td>` : ''}
-      <td style="${tdR}" ${ed}>${it.qty === '' ? '' : num(it.qty)}</td>
-      <td style="${td}text-align:center;" ${ed}>${escapeHTML(it.unit)}</td>
-      ${sp ? `<td style="${tdR}" ${ed}>${yen(it.price)}</td><td style="${tdR}" ${ed}>${yen(qn(it.qty) * it.price)}</td>` : ''}
-    </tr>`;
-  }).join('');
-  const sub = m.items.reduce((s, it) => it.isSpacer ? s : s + qn(it.qty) * it.price, 0);
-  const tax = Math.floor(sub * 0.1);
-  const total = sub + tax;
-  const colW = { cat: scat ? 14 : 0, case: sc ? 9 : 0, qty: 10, unit: 8, price: sp ? 14 : 0, amount: sp ? 16 : 0 };
-  const nameW = 100 - colW.cat - colW.case - colW.qty - colW.unit - colW.price - colW.amount;
-  const colgroup = '<colgroup>' +
-    (scat ? `<col style="width:${colW.cat}%">` : '') +
-    `<col style="width:${nameW}%">` +
-    (sc ? `<col style="width:${colW.case}%">` : '') +
-    `<col style="width:${colW.qty}%"><col style="width:${colW.unit}%">` +
-    (sp ? `<col style="width:${colW.price}%"><col style="width:${colW.amount}%">` : '') +
-    '</colgroup>';
-  const totalColspan = (sp ? 4 : 2) + (sc ? 1 : 0) + (scat ? 1 : 0);
-  return `
-  <style>.editable{outline:1px dashed transparent;outline-offset:1px;cursor:text;}.editable:hover,.editable:focus{outline-color:#93c5fd;background:rgba(219,234,254,.35);}</style>
-  <div class="doc" style="width:210mm;min-height:297mm;padding:14mm 13mm;background:#fff;box-sizing:border-box;font-family:'BIZ UDPMincho','Yu Mincho','Hiragino Mincho ProN',serif;color:#1f2937;font-size:9.5pt;line-height:1.6;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-      <div style="flex:1;">
-        <div style="font-size:22pt;letter-spacing:0.5em;color:#1e3a8a;border-bottom:1.5px solid #3b82f6;padding-bottom:2mm;display:inline-block;">御　見　積　書</div>
-        <div style="margin-top:5mm;font-size:15pt;color:#1f2937;border-bottom:1px solid #93c5fd;display:inline-block;padding-right:10mm;padding-bottom:1mm;" ${ed}>${escapeHTML(m.facilityName)} <span style="font-size:10.5pt;color:#2563eb;">御中</span></div>
-        <div style="margin-top:3mm;font-size:8.5pt;color:#4b5563;">下記の通りお見積り申し上げます。</div>
-        ${st ? `
-        <div style="margin-top:4mm;display:inline-block;border:1.5px solid #1e3a8a;background:#f0f7ff;padding:2mm 6mm;">
-          <span style="font-size:9pt;color:#1e3a8a;font-weight:bold;">御見積金額</span>
-          <span style="font-size:15pt;color:#1e3a8a;font-weight:bold;margin-left:5mm;font-variant-numeric:tabular-nums;">${yen(m.taxIncluded ? total : sub)}</span>
-          <span style="font-size:8.5pt;color:#4b5563;">（${m.taxIncluded ? '税込' : '税抜'}）</span>
-        </div>` : ''}
-      </div>
-      <div style="width:70mm;font-size:8.5pt;color:#4b5563;">
-        <div style="text-align:right;" ${ed}>発行日：${escapeHTML(m.issued)}</div>
-        <div style="text-align:right;" ${ed}>見積番号：${escapeHTML(m.quoteNo)}</div>
-        <div style="text-align:right;">有効期限：お見積日より30日間</div>
-        ${officeBlockHtml(m.office, m.repName)}
-      </div>
-    </div>
-
-    <table style="width:100%;border-collapse:collapse;margin-top:7mm;table-layout:fixed;">
-      ${colgroup}
-      <thead><tr>${scat ? `<th style="${th}">カテゴリ</th>` : ''}<th style="${th}">品目</th>${sc ? `<th style="${th}">入数</th>` : ''}<th style="${th}">数量</th><th style="${th}">単位</th>${sp ? `<th style="${th}">単価（税抜）</th><th style="${th}">金額（税抜）</th>` : ''}</tr></thead>
-      <tbody>
-      ${rows}
-      ${st ? `
-      <tr>
-        <td colspan="${totalColspan}" style="${td}text-align:right;font-weight:bold;color:#1e3a8a;background:#eff6ff;">小計（税抜）</td>
-        <td style="${tdR}font-weight:bold;background:#eff6ff;">${yen(sub)}</td>
-      </tr>
-      <tr>
-        <td colspan="${totalColspan}" style="${td}text-align:right;font-weight:bold;color:#1e3a8a;background:#eff6ff;">消費税（10%）</td>
-        <td style="${tdR}font-weight:bold;background:#eff6ff;">${yen(tax)}</td>
-      </tr>
-      <tr>
-        <td colspan="${totalColspan}" style="${td}text-align:right;font-weight:bold;color:#1e3a8a;background:#eff6ff;">合計（税込）</td>
-        <td style="${tdR}font-weight:bold;font-size:11pt;background:#eff6ff;">${yen(total)}</td>
-      </tr>` : ''}
-      </tbody>
-    </table>
-
-    <div style="margin-top:8mm;border:1px solid #bfdbfe;background:#eff6ff;padding:3mm;font-size:9.5pt;color:#4b5563;">
-      【備考】<br>
-      <div ${ed}>${String(m.note || '').split('\n').map(l => escapeHTML(l)).join('<br>')}</div>
-    </div>
-  </div>`;
+const QUOTE_REG_NO = 'T1290001044462';       // 会社の登録番号（営業所マスタにないので、特定福祉用具と同じ番号）
+const QUOTE_VALIDITY = 'お見積日より30日間';  // 見積有効期限（これまでの御見積書の頭に出していた固定の文）
+// 備考の行のうち、見積書の欄に移すもの（「・支払条件：月末締め翌月末払い」など、見出しのついた行）
+const QUOTE_NOTE_LABEL = /^[・･\-*\s]*(納期|お?支払条件|(?:見積)?有効期限)\s*[：:]\s*(.*)$/;
+// DocComposer の docModel()（見積書）→ TaiyoEstimate に渡す見積書の中身。
+// 件名＝表題を初めの「御　見　積　書」から変えたときだけ。備考の「支払条件：」はお支払条件、「有効期限：」は見積有効期限、
+// 「納期：」は備考の1行目へ。カテゴリは見出しの行（カテゴリ表示中で、前の商品と変わったとき）。商品備考は品名の2行目（画面の「商品名の下に印刷」のとおり）、
+// 入数は備考の欄（K）に「入数 n」。空白の行は空の見出しの行。消費税は合計の10%を切り捨て（これまでの御見積書・画面と同じ）
+function buildQuoteEstimateDoc(m) {
+  const o = officeByName(m.office);
+  const title = String(m.title || '').trim();
+  const notes = [];
+  let payment, validity = QUOTE_VALIDITY, delivery = null;
+  String(m.note || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+    if (!line) return;
+    const hit = QUOTE_NOTE_LABEL.exec(line);
+    if (!hit) { notes.push(line); return; }
+    if (hit[1] === '納期') { if (delivery === null) delivery = '納期：' + hit[2].trim(); else notes.push(line); }
+    else if (/支払条件/.test(hit[1])) payment = hit[2].trim();
+    else validity = hit[2].trim();
+  });
+  if (delivery !== null) notes.unshift(delivery);
+  const items = [];
+  let group = '';
+  (m.items || []).forEach(it => {
+    if (it.isSpacer) { items.push({ lines: [''], heading: true }); return; }
+    const cat = String(it.cat || '').trim();
+    if (m.showCat !== false && cat !== group) {
+      // カテゴリが変わったら見出しの行。カテゴリが空の商品が名前のあるカテゴリのあとに来たら、空の行で区切る
+      items.push({ lines: [cat ? '【' + cat + '】' : ''], heading: true });
+      group = cat;
+    }
+    const lines = String(it.name || '').split(/\r?\n/);
+    if (m.showItemNote && String(it.note || '').trim()) lines.push(...String(it.note).trim().split(/\r?\n/));
+    const caseSize = m.showCaseSize && String(it.caseSize || '').trim() ? '入数 ' + String(it.caseSize).trim() : '';
+    const qty = it.qty === '' || it.qty == null ? null : Number(it.qty);
+    items.push({
+      lines, qty: Number.isFinite(qty) ? qty : null, unit: String(it.unit || ''), price: Number(it.price) || 0, rate: '10%', note: caseSize,
+    });
+  });
+  return {
+    name: String(m.facilityName || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).join('　'),
+    honorific: '御中',
+    quoteNo: m.quoteNo || '',
+    date: m.issuedISO || '',
+    subject: title && title.replace(/[\s　]/g, '') !== '御見積書' ? title : undefined,
+    payment, validity,
+    issuer: {
+      company: '太陽シルバーサービス株式会社', office: o ? o.name : '', manager: o ? o.chief : '', postal: o ? o.zip : '', address: o ? o.addr : '',
+      tel: o ? o.tel : '', fax: o ? o.fax : '', regNo: QUOTE_REG_NO, staff: m.repName || '',
+    },
+    items, notes, tax: 'totalFloor', maxPages: 10,
+  };
 }
 
 /* ============================================================
@@ -6998,6 +6970,8 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
     return { ...prev, items };
   });
   const total = draft.items.reduce((s, it) => it.isSpacer ? s : s + (Number(it.qty) || 0) * (it.price || 0), 0);
+  // 御見積書の備考（5行）に入らない行の数（支払条件・有効期限の行は見積書の欄に移るので数えない）
+  const quoteNoteOver = isQuote ? Math.max(0, buildQuoteEstimateDoc({ note: draft.note }).notes.length - 5) : 0;
 
   // 帳票の中身。印刷・PDF・Excel で同じものを使う
   const docModel = () => {
@@ -7011,17 +6985,38 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
       showCat: draft.showCat !== false, showItemNote: !!draft.showItemNote,
     };
     return isQuote
-      ? { ...common, taxIncluded: !!draft.taxIncluded, showTotal: !!draft.showTotal, quoteNo: 'M-' + String(draft.issued || '').replace(/-/g, '') + '-01' }
+      ? { ...common, taxIncluded: !!draft.taxIncluded, showTotal: !!draft.showTotal, quoteNo: 'M-' + String(draft.issued || '').replace(/-/g, '') + '-01', issuedISO: draft.issued || todayISO() }
       : common;
   };
-  const buildHtml = () => (isQuote ? buildQuoteHtml(docModel()) : buildFacilityOrderHtml(docModel()));
+  // 発注書の印刷・PDF（見積書は taiyo-estimate.js の御見積書。下の estimateDoc）
+  const buildHtml = () => buildFacilityOrderHtml(docModel());
+  // 御見積書の中身（特定福祉用具の販売見積書と同じ形。印刷・PDF・Excel で同じものを使う）。
+  // 部品（taiyo-estimate.js）が読めていないときと、明細・備考が入りきらないときは画面で知らせる
+  const estimateDoc = () => {
+    if (!window.TaiyoEstimate) {
+      showToast('御見積書の部品（taiyo-estimate.js）を読み込めていません。ページを読み込み直してください', 'error', 8000);
+      return null;
+    }
+    const doc = buildQuoteEstimateDoc(docModel());
+    const over = window.TaiyoEstimate.overflow(doc);
+    const noteOver = window.TaiyoEstimate.noteOverflow(doc);
+    if (over > 0) showToast('明細が多いため、最後の ' + over + ' 行が御見積書（10ページまで）に入りません。明細を分けてください', 'error', 9000);
+    else if (noteOver > 0) showToast('全体の備考が5行を超えています（御見積書の備考は5行）。6行目からは5行目に続けて印刷します', 'info', 8000);
+    return doc;
+  };
   const docFileName = (ext) => (isQuote ? '御見積書_' : '発注書_') + String(draft.facility).replace(/[\\/:*?"<>|]/g, '') + '_' + (draft.issued || todayISO()) + ext;
   const validate = () => {
     if (!String(draft.facility).trim()) { showToast('施設名を入力してください', 'error'); return false; }
     if (draft.items.filter(it => String(it.name).trim()).length === 0) { showToast('明細に商品を追加してください', 'error'); return false; }
     return true;
   };
-  const handlePrint = () => { if (validate()) openPrint(buildHtml()); };
+  const handlePrint = () => {
+    if (!validate()) return;
+    if (!isQuote) { openPrint(buildHtml()); return; }
+    // 御見積書は部品の印刷の画面（🖨 印刷する・📗 Excelで保存・閉じる）。ブラウザの「PDFに保存」のファイル名は御見積書_施設_日付
+    const doc = estimateDoc();
+    if (doc) window.TaiyoEstimate.openPrint(doc, { title: docFileName(''), fileName: docFileName('.xlsx') });
+  };
   const handleInternalPrint = () => {
     if (!validate()) return;
     openPrint(buildDocInternalHtml({
@@ -7031,10 +7026,13 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
   };
   const handlePdf = async () => {
     if (!validate()) return;
+    const doc = isQuote ? estimateDoc() : null;
+    if (isQuote && !doc) return;
     setBusy(true);
     showToast('PDFを作成しています…', 'info');
     try {
-      await exportPdf(buildHtml(), docFileName('.pdf'));
+      if (isQuote) await window.TaiyoEstimate.pdf(doc, docFileName('.pdf'), { html2canvas, jsPDF });
+      else await exportPdf(buildHtml(), docFileName('.pdf'));
       showToast('PDFを保存しました');
     } catch (e) {
       showToast('PDFの作成に失敗しました。印刷ダイアログの「PDFとして保存」もお試しください', 'error', 7000);
@@ -7045,8 +7043,11 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
   // 印刷と同じ形の Excel。金額・小計・合計は Excel の式なので、Excel で数量や単価を直しても計算し直される
   const handleExcel = () => {
     if (!validate()) return;
+    const doc = isQuote ? estimateDoc() : null;
+    if (isQuote && !doc) return;
     try {
-      downloadText(docFileName('.xlsx'), buildDocXlsx(docType, docModel()), XL_MIME);
+      if (isQuote) window.TaiyoEstimate.saveXlsx(doc, docFileName('.xlsx'));
+      else downloadText(docFileName('.xlsx'), buildDocXlsx(docType, docModel()), XL_MIME);
       showToast('Excelを保存しました');
     } catch (e) {
       showToast('Excelの作成に失敗しました', 'error', 7000);
@@ -7486,9 +7487,14 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
                 className="text-xs font-bold text-sky-600 hover:text-sky-800 transition">＋ 空白を追加（行の区切り）</button>
             </div>
             <div className="px-4 py-3 border-t border-slate-100">
-              <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1.5">全体の備考（そのまま帳票に印刷されます）</div>
+              <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1.5">{isQuote
+                ? '全体の備考（御見積書の備考は5行まで。「納期：」は備考の1行目、「支払条件：」「有効期限：」の行はお支払条件・見積有効期限の欄に印刷されます）'
+                : '全体の備考（そのまま帳票に印刷されます）'}</div>
               <textarea rows={4} value={draft.note} onChange={e => patch({ note: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-xs resize-y focus:border-blue-400 focus:outline-none transition leading-relaxed" />
+              {quoteNoteOver > 0 && (
+                <div className="mt-1 text-[11px] font-bold text-amber-700">御見積書の備考は5行までです。{quoteNoteOver}行多いので、6行目からは5行目に続けて印刷されます</div>
+              )}
             </div>
             <div className="px-5 py-3 bg-sky-50/70 text-[11px] text-slate-700 leading-relaxed border-t border-sky-100">
               {isQuote

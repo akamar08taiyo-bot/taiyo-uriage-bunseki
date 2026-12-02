@@ -347,6 +347,23 @@
 3. JSON の「統合」で分類の学習ルール（catRules）が消えていたのを直した（手元のルールを残し、バックアップ側は同じキーワードでないものだけ足す）。
    `migrations` も統合する。詳細は確認記録の第11節・第12節
 
+## 御見積書を特定福祉用具の販売見積書と同じ形に（2026-12-02 指示）
+
+ユーザーの指示「他の太陽ポータル内のアプリも、申請書アプリの見積もりの形式や幅、色合いと全く同じ形にする。最も見やすく認識がしやすいし。綺麗」（印刷と Excel の両方。PDF 保存も）。
+
+1. **見積書作成の御見積書（印刷・PDF保存・Excel保存）は `taiyo-estimate.js`（`window.TaiyoEstimate`）が作る**。会社の見積書の原本（mitsumori.xltx）に書き込む、特定福祉用具の販売見積書と同じ部品。
+   - 置き場所：リポジトリ直下の `taiyo-estimate.js`。src/index.html の `<script src="taiyo-estimate.js">` で読む（ビルドでは同梱しない・消さない。**index.html と同じフォルダに置く**。単一HTMLだけをコピーして配ると御見積書が出ない）
+   - ビルド元：akamar08taiyo-bot/- のブランチ `claude/care-insurance-auto-transfer-3z0c9n` の `src/kit/estimate.tsx`・`src/tokutei/estimateDoc.ts`（`npm run build:kit` → `dist-kit/taiyo-estimate.js` をそのまま写す。中は直さない）
+   - アプリ側は見積書の中身を作るだけ：`buildQuoteEstimateDoc(docModel())`。印刷＝`TaiyoEstimate.openPrint`（🖨 印刷する・📗 Excelで保存・閉じる）、PDF保存＝`TaiyoEstimate.pdf`（アプリの html2canvas・jsPDF を渡す）、Excel保存＝`TaiyoEstimate.saveXlsx`。ファイル名は今までどおり `御見積書_施設_日付`
+   - 見積書の印刷は、これまでのプレビュー（手で直せる contenteditable）を使わない。古い `buildQuoteHtml` は削除。`buildDocXlsx` は発注書のため（'quote' の分かれ道は発注書の出力を変えないために残した）
+2. 写し方：宛名＝施設名（2行は全角の空白でつなぐ）＋「御中」、見積番号・見積日はアプリの値、件名＝表題を「御　見　積　書」から変えたときだけ。
+   全体の備考の「支払条件：」の行はお支払条件、「有効期限：」の行は見積有効期限（なければ「お見積日より30日間」）、「納期：」は備考の1行目、ほかの行は備考（5行まで。超えると画面で知らせる）。
+   会社の欄は営業所マスタ＋登録番号 T1290001044462・担当。カテゴリ表示中はカテゴリが変わるところに見出しの行【カテゴリ】、空白の行は空の行、商品備考は品名の2行目、入数は備考の欄（K）に「入数 n」。
+   消費税は合計の10%の切り捨て（`tax: 'totalFloor'`。これまでと1円も違わないことをテストで確認）。ページは10まで（入らない明細は画面で知らせる）
+3. 原本の形なので、御見積合計（税込）と下の合計の表はいつも出る（画面の「合計」「税込表示」の切り替えは御見積書に効かない）
+4. 発注書・見積書の社内用印刷・価格改定・レポートは変えていない（変える前のビルドと印刷の HTML・発注書の Excel が同じことを確認）
+5. テスト：`test/docXlsx.test.mjs` の御見積書のテストを、`buildQuoteEstimateDoc` の中身と、部品の Excel の答え（税抜の合計・消費税・御見積合計）がこれまでの計算と同じことを確かめる形に書き直した（部品は Node でそのまま動かす）
+
 ## 今後の拡張候補（未実装・要相談）
 
 - 実在庫台帳（現在庫数の記録・入出庫管理）
@@ -357,8 +374,8 @@
 ## 開発メモ
 
 - ソース: `src/index.html`（text/babel 約3,100行）→ `cd build && node build.js` → `index.html`（約1.15MB）
-- 印刷帳票ビルダー: buildMonthlyReportHtml / buildFacilitySalesHtml / buildFacilityOrderHtml / buildQuoteHtml（Excel は buildDocXlsx）
-- 依存: react / react-dom / lucide-react / jspdf / html2canvas / fflate（すべて build/node_modules から同梱。CDN参照ゼロ）
+- 印刷帳票ビルダー: buildMonthlyReportHtml / buildFacilitySalesHtml / buildFacilityOrderHtml（Excel は buildDocXlsx）。御見積書は buildQuoteEstimateDoc → taiyo-estimate.js
+- 依存: react / react-dom / lucide-react / jspdf / html2canvas / fflate（すべて build/node_modules から同梱。CDN参照ゼロ）。御見積書の部品 taiyo-estimate.js だけは別のファイル（index.html の隣）
 - localStorageキー: rows_v1 / masters_v1 / meta_v1 / docs_v1
 - プレビュー: launch.json `uriage-bunseki`（node _serve.cjs）
 - 検証時の実CSV: `C:\Users\akama\OneDrive\デスクトップ\売上照会検索結果.csv`（Shift-JIS）
