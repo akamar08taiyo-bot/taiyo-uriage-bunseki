@@ -68,7 +68,7 @@ test('第9節：継続購入率の例（A・B・C → B・C・D は 2/3 ＝ 66.7
   assert.equal(b.rate, 66.7)
   // D は取り込んだ明細の中で最初の購入が当期にある（それ以前の履歴が取り込まれていれば新規と判断できる）
   assert.deepEqual(b.firstInData.map(c => c.name), ['D'])  // 個人（type:person）は比べない
-  const withPersons = [...cust(['B', 'C', 'D']), { name: '築上町包括　水ノ江', type: 'person', sales: 500 }, { name: '見本 花子', type: 'person', sales: 300 }]
+  const withPersons = [...cust(['B', 'C', 'D']), { name: '見本町包括　例田', type: 'person', sales: 500 }, { name: '見本 花子', type: 'person', sales: 300 }]
   const b2 = L.buyerBreakdown(withPersons, [...cust(['A', 'B', 'C']), { name: '見本 花子', type: 'person', sales: 300 }], new Map(), 20260901)
   assert.deepEqual([b2.curB.length, b2.prevB.length, b2.curOnly.map(c => c.name).join(), b2.prevOnly.map(c => c.name).join()], [3, 3, 'D', 'A'])
 })
@@ -275,51 +275,51 @@ test('購入得意先数は施設だけ：返品・値引き後の売上がプ�
     row('4', '2026/9/9', 'B施設', '見本の品', -1, '個', 1000, -1000, -200), // 全額返品 → 0円
     row('5', '2026/9/3', '見本 花子', '見本の品', 1, '個', 500, 500, 100),
     // 包括経由の個人：以前の自動判定で施設として保存されていたもの
-    row('6', '2026/9/4', '築上町包括　水ノ江', '見本の品', 1, '個', 800, 800, 100),
+    row('6', '2026/9/4', '見本町包括　例田', '見本の品', 1, '個', 800, 800, 100),
     // 包括そのもの（個人名がない）は施設
     row('7', '2026/9/6', '行橋市地域包括支援センター', '見本の品', 1, '個', 300, 300, 50),
   ]
   const saved = { customers: { A施設: facility(), B施設: facility(), '見本 花子': { type: 'person' },
-    '築上町包括　水ノ江': facility(), '行橋市地域包括支援センター': facility() } }
+    '見本町包括　例田': facility(), '行橋市地域包括支援センター': facility() } }
   // 読み込み時の移行（normalizeMasters）で「依頼元＋個人名」は個人になる
   const m = L.normalizeMasters(saved)
   const rep = L.buildPeriodReport(rows, m, idx(2026, 9), idx(2026, 9))
   assert.equal(rep.kpi.buyers, 2)       // A施設・行橋市地域包括支援センター
-  assert.equal(rep.kpi.buyersOther, 2)  // 見本 花子・築上町包括　水ノ江
+  assert.equal(rep.kpi.buyersOther, 2)  // 見本 花子・見本町包括　例田
   // 月ごとの取引施設数も施設だけ（合計の行の施設数と同じ。B施設は売上0円でも取引あり）
   assert.equal(rep.monthly[0].count, 3)
   assert.equal(rep.monthly[0].count, rep.kpi.count)
-  assert.ok(!rep.ranking.some(f => f.name === '築上町包括　水ノ江')) // 施設のランキングにも出ない
+  assert.ok(!rep.ranking.some(f => f.name === '見本町包括　例田')) // 施設のランキングにも出ない
 })
 
 test('包括・居宅経由の個人の区分：自動判定は個人。保存済みの施設は一度だけ個人に直し、戻したものは残す', () => {
-  assert.equal(L.isReferralPersonName('築上町包括　水ノ江'), true)
+  assert.equal(L.isReferralPersonName('見本町包括　例田'), true)
   assert.equal(L.isReferralPersonName('春風ケアプランセンター　山田'), true)
   assert.equal(L.isReferralPersonName('神奈川地域包括支援センター大場'), true)
   assert.equal(L.isReferralPersonName('行橋市地域包括支援センター'), false)
   assert.equal(L.isReferralPersonName('春風ケアプランセンター'), false)
   assert.equal(L.isReferralPersonName('ケアハイツぶぜん'), false)
   // 取り込み時の自動判定
-  assert.equal(L.classifyCustomerName('築上町包括　水ノ江').type, 'person')
+  assert.equal(L.classifyCustomerName('見本町包括　例田').type, 'person')
   assert.equal(L.classifyCustomerName('みやこ居宅介護支援事業所 田中 花子').type, 'person')
   assert.equal(L.classifyCustomerName('行橋市地域包括支援センター').type, 'facility')
   assert.equal(L.classifyCustomerName('特別養護老人ホーム誠松園').type, 'facility')
   // 保存済みデータの移行
   const saved = { customers: {
-    '築上町包括　水ノ江': { type: 'facility', rep: '鈴木', direct: false, uncertain: false },
+    '見本町包括　例田': { type: 'facility', rep: '鈴木', direct: false, uncertain: false },
     '春風ケアプランセンター　山田': { type: 'facility', rep: '', uncertain: false },
     '行橋市地域包括支援センター': { type: 'facility', rep: '', uncertain: false },
     'みやこ居宅介護支援事業所 本店': { type: 'facility', rep: '', uncertain: false }, // 依頼元の手直しで「依頼元なし」
   }, referralOverrides: { 'みやこ居宅介護支援事業所 本店': '' } }
   const m = L.normalizeMasters(saved)
-  assert.deepEqual(m.customers['築上町包括　水ノ江'], { type: 'person', rep: '鈴木', direct: false, uncertain: false }) // 担当者などはそのまま
+  assert.deepEqual(m.customers['見本町包括　例田'], { type: 'person', rep: '鈴木', direct: false, uncertain: false }) // 担当者などはそのまま
   assert.equal(m.customers['春風ケアプランセンター　山田'].type, 'person')
   assert.equal(m.customers['行橋市地域包括支援センター'].type, 'facility')
   assert.equal(m.customers['みやこ居宅介護支援事業所 本店'].type, 'facility')
   assert.equal(m.migrations.referralPerson, true)
   // 移行のあとで「←施設へ」と戻したものは、読み込み直しても施設のまま
-  const back = { ...m, customers: { ...m.customers, '築上町包括　水ノ江': { ...m.customers['築上町包括　水ノ江'], type: 'facility' } } }
-  assert.equal(L.normalizeMasters(JSON.parse(JSON.stringify(back))).customers['築上町包括　水ノ江'].type, 'facility')
+  const back = { ...m, customers: { ...m.customers, '見本町包括　例田': { ...m.customers['見本町包括　例田'], type: 'facility' } } }
+  assert.equal(L.normalizeMasters(JSON.parse(JSON.stringify(back))).customers['見本町包括　例田'].type, 'facility')
   // 新しい保存データ（空）は移行済み
   assert.equal(L.normalizeMasters(null).migrations.referralPerson, true)
 })
@@ -430,48 +430,48 @@ test('特定福祉用具の分類：入浴・排泄の用具は特定福祉用�
 
 test('依頼元の取り出し：お客様名の「依頼元＋個人名」を分ける。手直しがあれば優先する', () => {
   const p = (n, o) => { const r = L.parseReferral(n, o || {}); return [r.source, r.person] }
-  assert.deepEqual(p('築上町包括　水ノ江'), ['築上町包括', '水ノ江'])
+  assert.deepEqual(p('見本町包括　例田'), ['見本町包括', '例田'])
   assert.deepEqual(p('春風ケアプランセンター　山田'), ['春風ケアプランセンター', '山田'])
   assert.deepEqual(p('神奈川地域包括支援センター大場'), ['神奈川地域包括支援センター', '大場'])
   assert.deepEqual(p('行橋市居宅介護支援事業所 田中 花子'), ['行橋市居宅介護支援事業所', '田中 花子'])
-  assert.deepEqual(p('築上町 包括'), ['築上町 包括', ''])
-  assert.deepEqual(p('水ノ江'), ['', '水ノ江'])
+  assert.deepEqual(p('見本町 包括'), ['見本町 包括', ''])
+  assert.deepEqual(p('例田'), ['', '例田'])
   assert.deepEqual(p('特別養護老人ホーム誠松園'), ['', '特別養護老人ホーム誠松園'])
   const o = L.parseReferral('みどり 太郎', { 'みどり 太郎': 'みどりケアプラン' })
   assert.equal(o.source, 'みどりケアプラン')
   assert.equal(o.manual, true)
-  assert.equal(L.parseReferral('築上町包括　水ノ江', { '築上町包括　水ノ江': '' }).source, '')
+  assert.equal(L.parseReferral('見本町包括　例田', { '見本町包括　例田': '' }).source, '')
 })
 
 test('住宅改修・特定福祉用具の集計：工事と同じ伝票の手すりは住宅改修。件数はお客様の数。個人の範囲から施設を外す', () => {
-  const m = masters({ 'A施設': facility(), '水ノ江': { type: 'person' } })
+  const m = masters({ 'A施設': facility(), '例田': { type: 'person' } })
   const rows = [
-    // 築上町包括の水ノ江さん：手すり工事（同じ伝票に I型手すり・ブラケット）＋別の月にシャワーチェア
-    row('101', '2026/6/10', '築上町包括　水ノ江', '手すり取付工事', 1, '式', 30000, 30000, 12000),
-    row('101', '2026/6/10', '築上町包括　水ノ江', 'I型手すり 600mm', 2, '本', 8000, 16000, 5000),
-    row('101', '2026/6/10', '築上町包括　水ノ江', 'ブラケット', 4, '個', 1000, 4000, 1500),
-    row('102', '2026/7/2', '築上町包括　水ノ江', 'シャワーチェア SC-1', 1, '台', 25000, 25000, 7000),
+    // 見本町包括の例田さん：手すり工事（同じ伝票に I型手すり・ブラケット）＋別の月にシャワーチェア
+    row('101', '2026/6/10', '見本町包括　例田', '手すり取付工事', 1, '式', 30000, 30000, 12000),
+    row('101', '2026/6/10', '見本町包括　例田', 'I型手すり 600mm', 2, '本', 8000, 16000, 5000),
+    row('101', '2026/6/10', '見本町包括　例田', 'ブラケット', 4, '個', 1000, 4000, 1500),
+    row('102', '2026/7/2', '見本町包括　例田', 'シャワーチェア SC-1', 1, '台', 25000, 25000, 7000),
     // 同じ包括の別の人
-    row('103', '2026/7/9', '築上町包括　山本', '浴槽台 ジャスト', 1, '台', 15000, 15000, 4000),
+    row('103', '2026/7/9', '見本町包括　山本', '浴槽台 ジャスト', 1, '台', 15000, 15000, 4000),
     // 春風ケアプランセンター経由
     row('104', '2026/8/1', '春風ケアプランセンター　佐藤', '段差解消工事', 1, '式', 80000, 80000, 30000),
     // 依頼元の記載がない個人
-    row('105', '2026/8/5', '水ノ江', 'ポータブルトイレ 木製', 1, '台', 40000, 40000, 12000),
+    row('105', '2026/8/5', '例田', 'ポータブルトイレ 木製', 1, '台', 40000, 40000, 12000),
     // 施設の手すり（工事なし）は住宅改修に入らない／施設の工事は「すべてのお客様」だけで数える
     row('106', '2026/8/9', 'A施設', 'I型手すり 600mm', 1, '本', 8000, 8000, 2000),
     row('107', '2026/8/9', 'A施設', '手すり取付工事', 1, '式', 50000, 50000, 20000),
     // 消耗品は対象外
-    row('108', '2026/8/9', '築上町包括　水ノ江', 'ポータブルトイレ用消臭剤', 2, '本', 500, 1000, 300),
+    row('108', '2026/8/9', '見本町包括　例田', 'ポータブルトイレ用消臭剤', 2, '本', 500, 1000, 300),
   ]
   const rep = L.buildReformReport(rows, m, idx(2026, 4), idx(2027, 3), 'person')
   assert.equal(rep.kpi.reform.sales, 30000 + 16000 + 4000 + 80000)
-  assert.equal(rep.kpi.reform.cases, 2)      // 水ノ江さん（包括）・佐藤さん
+  assert.equal(rep.kpi.reform.cases, 2)      // 例田さん（包括）・佐藤さん
   assert.equal(rep.kpi.welfare.sales, 25000 + 15000 + 40000)
   assert.equal(rep.kpi.welfare.cases, 3)
-  assert.equal(rep.kpi.sources, 2)           // 築上町包括・春風ケアプランセンター
+  assert.equal(rep.kpi.sources, 2)           // 見本町包括・春風ケアプランセンター
   const src = Object.fromEntries(rep.sources.map(s => [s.source || 'なし', s]))
-  assert.equal(src['築上町包括'].sales, 50000 + 25000 + 15000)
-  assert.equal(src['築上町包括'].cases, 2)
+  assert.equal(src['見本町包括'].sales, 50000 + 25000 + 15000)
+  assert.equal(src['見本町包括'].cases, 2)
   assert.equal(src['春風ケアプランセンター'].reform, 80000)
   assert.equal(src['なし'].welfare, 40000)
   assert.equal(rep.kpi.viaReferral, 50000 + 25000 + 15000 + 80000)

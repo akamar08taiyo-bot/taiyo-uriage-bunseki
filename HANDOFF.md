@@ -312,7 +312,7 @@
 2. 集計は `buildReformReport(rows, masters, fromIdx, toIdx, scope, { months })`。住宅改修＝分類「住宅改修」「部材」＋住宅改修と同じ伝票の
    「リハビリ・福祉用具」。特定福祉用具＝新分類「特定福祉用具」（`CAT_RULES` の3つ目の配列が除外語）。件数＝お客様の数。
    明細のない月は `noData`（画面は「取込なし」）
-3. 依頼元は `parseReferral(お客様名, masters.referralOverrides)` で「築上町包括　水ノ江」→ 依頼元＋個人名に分ける。
+3. 依頼元は `parseReferral(お客様名, masters.referralOverrides)` で「見本町包括　例田」→ 依頼元＋個人名に分ける。
    手直しは `masters.referralOverrides`（空欄＝依頼元なし）。詳細と要確認の点は確認記録の第9節
 
 ## 価格改定の Excel 保存と、増減の表現（2026-10-28 指示）
@@ -338,7 +338,7 @@
 
 1. `buildPeriodReport` の `kpi.buyers` は施設/個人判定が施設のお客様だけ。個人の数は `kpi.buyersOther`（画面には出していない）。
    `buyerBreakdown`（継続・当期のみ・前年同期のみ）も施設だけ。月次レポートの月ごとの取引施設数も施設だけ（合計の行と同じ数え方）
-2. 「依頼元＋個人名」（例：築上町包括　水ノ江）の登録は**アプリ全体で個人**（`isReferralPersonName`＝parseReferral で依頼元と個人名の両方が取れる）。
+2. 「依頼元＋個人名」（例：見本町包括　例田）の登録は**アプリ全体で個人**（`isReferralPersonName`＝parseReferral で依頼元と個人名の両方が取れる）。
    - 取り込み時の自動判定 `classifyCustomerName` が個人と判定する（依頼元そのもの〈行橋市地域包括支援センター〉は施設のまま）
    - 保存済みデータは `normalizeMasters` で一度だけ直す（施設→個人。依頼元の手直しで「依頼元なし」にした名前は直さない）。
      済んだら `masters.migrations.referralPerson = true`。あとで設定の「←施設へ」で戻したものはそのまま

@@ -216,7 +216,7 @@ const normalizeMasters = (m) => {
   };
   const referralOverrides = Object.fromEntries(Object.entries(obj(m.referralOverrides)).filter(([, v]) => typeof v === 'string'));
   const migrations = obj(m.migrations);
-  // 一度だけ：「依頼元＋個人名」（例：築上町包括　水ノ江）の登録が自動判定で施設になっていたものを個人に直す（2026-10-29 指示）。
+  // 一度だけ：「依頼元＋個人名」（例：見本町包括　例田）の登録が自動判定で施設になっていたものを個人に直す（2026-10-29 指示）。
   // 名前に「包括」「センター」を含むため施設と判定されていたが、包括・居宅経由の個人。依頼元の手直しで「依頼元なし」にした名前は直さない。
   // 済んだら migrations.referralPerson を立て、あとで設定の「←施設へ」で戻したものを再び個人にしない
   let customers = obj(m.customers);
@@ -535,7 +535,7 @@ const HAS_KANJI_RE = /[一-龥々〆ヶ]/;
 
 function classifyCustomerName(rawName) {
   const name = String(rawName || '').normalize('NFKC').trim();
-  // 「依頼元＋個人名」（例：築上町包括　水ノ江、春風ケアプランセンター　山田）は包括・居宅経由の個人。
+  // 「依頼元＋個人名」（例：見本町包括　例田、春風ケアプランセンター　山田）は包括・居宅経由の個人。
   // 「包括」「センター」で施設と判定される前に個人にする（依頼元そのもの〈行橋市地域包括支援センター〉は施設のまま）
   if (isReferralPersonName(name)) return { type: 'person', uncertain: false };
   for (let i = 0; i < FACILITY_KEYWORDS_STRONG.length; i++) {
@@ -559,7 +559,7 @@ function classifyCustomerName(rawName) {
 }
 
 // 「消耗品のみ」集計から除外する対象の判定。
-// 地域包括支援センター経由の個人名（例:「築上町包括　水ノ江」）や、姓名のみの表記（例:「水ノ江」「熊本　千佳」）は
+// 地域包括支援センター経由の個人名（例:「見本町包括　例田」）や、姓名のみの表記（例:「例田」「見本　千佳」）は
 // 住宅改修など個人向け取引であることが多いため対象外とする。○○工務店・株式会社等の実事業者名は除外しない。
 const PERSON_TOKEN_RE = /^[一-鿿゠-ヿー々〆ヶ]{1,6}$/;
 function looksLikeIndividualRecipient(rawName) {
@@ -576,10 +576,10 @@ function looksLikeIndividualRecipient(rawName) {
 }
 
 // 依頼元（居宅介護支援事業所・地域包括支援センター）をお客様名から取り出す。
-// 実データでは包括・居宅経由の個人が「築上町包括　水ノ江」のように「依頼元＋個人名」で登録されている。
+// 実データでは包括・居宅経由の個人が「見本町包括　例田」のように「依頼元＋個人名」で登録されている。
 // ・空白で区切られ、最後の語が人名らしければ（漢字・カタカナ6文字以内）それより前を依頼元にする
 // ・空白がなければ「センター」「包括」などの区切りの言葉の後ろが人名らしいときに分ける（例：○○地域包括支援センター大場）
-// ・依頼元の言葉を含まない名前（「水ノ江」「熊本　千佳」など）は依頼元なし
+// ・依頼元の言葉を含まない名前（「例田」「見本　千佳」など）は依頼元なし
 // overrides（masters.referralOverrides）に登録があればそれを優先する（'' は依頼元なし）
 const REFERRAL_KWS = ['包括', '居宅', 'ケアプラン', 'ケアマネ', '介護支援', '支援センター', '支援事業所'];
 const REFERRAL_SPLIT = ['支援センター', 'センター', '事業所', 'ケアプラン', 'ケアマネ', '包括', '居宅', 'オフィス', 'ステーション'];
@@ -609,7 +609,7 @@ function parseReferral(rawName, overrides) {
   return { ...auto, manual: false };
 }
 
-// 「依頼元＋個人名」の登録か（例：築上町包括　水ノ江 → true、行橋市地域包括支援センター → false）。お客様名からの自動判定
+// 「依頼元＋個人名」の登録か（例：見本町包括　例田 → true、行橋市地域包括支援センター → false）。お客様名からの自動判定
 function isReferralPersonName(name) {
   const ref = parseReferral(name, null);
   return !!(ref.source && ref.person);
@@ -2882,7 +2882,7 @@ function BuyersModal({ curRep, prevRep, noCompare, win, firstBuy, dataFrom, onJu
           <button onClick={onClose} className="text-slate-600 hover:text-slate-800 transition"><X size={20} /></button>
         </div>
         <div className="px-6 py-4 space-y-4 max-h-[65vh] overflow-auto">
-          <InfoNote>購入得意先＝期間内の売上（返品・値引き後）がプラスの施設の数。個人（包括・居宅経由の「築上町包括　水ノ江」のような登録を含む）は数えません。同じ施設の複数伝票は1件です。施設か個人かは「設定」の「施設/個人判定」で直せます。</InfoNote>
+          <InfoNote>購入得意先＝期間内の売上（返品・値引き後）がプラスの施設の数。個人（包括・居宅経由の「見本町包括　例田」のような登録を含む）は数えません。同じ施設の複数伝票は1件です。施設か個人かは「設定」の「施設/個人判定」で直せます。</InfoNote>
           {noCompare && <Group title="期間内に購入" list={buyerBreakdown(curRep.customers, [], firstBuy, curStartSort).curB} />}
           {noCompare ? (
             <InfoNote>全期間の表示のため、前年との比較（継続・当期のみ・前年同期のみ）はしません。月次・年度・期間指定で確認できます。</InfoNote>
@@ -3502,7 +3502,7 @@ function DashboardView({ data, rows, masters, meta, jumpToFacility, openPrint, o
           <li><b>粗利</b>：明細ごとの粗利額（その明細の売上－売れた数量の原価）の合計。当月の仕入総額は引きません。粗利額が空の明細は「金額－仕入単価×数量」で求め、どちらもない明細があると「未確定」と表示します（0円としては扱いません）。</li>
           <li><b>粗利率</b>：合計粗利 ÷ 合計売上 × 100。商品ごとの粗利率の平均ではありません。売上が0円以下なら算出対象外です。</li>
           <li><b>売上・粗利の前年同期比</b>：増減額（当期 － 前年同期）を大きく、増減率（当期 ÷ 前年同期 － 1）を補助で表示します。前年同期＝前年の同じ月・同じ範囲。月の途中は前年も同じ日までで比べます。増減率は補助表示で、前年同期が0円以下なら算出しません。前年の明細が取り込まれていない期間は「比較データ不足」とし、0円とは区別します。</li>
-          <li><b>購入得意先数（施設）</b>：期間内の売上（返品・値引き後）がプラスの施設の数。個人と、包括・居宅経由の個人（「築上町包括　水ノ江」のような「依頼元＋個人名」の登録）は数えません。前年同期の件数・内訳も同じ決まりです。同じ施設の複数伝票は1件です。請求先と納品先の区別はCSVにないため、お客様名ごとに数えています。</li>
+          <li><b>購入得意先数（施設）</b>：期間内の売上（返品・値引き後）がプラスの施設の数。個人と、包括・居宅経由の個人（「見本町包括　例田」のような「依頼元＋個人名」の登録）は数えません。前年同期の件数・内訳も同じ決まりです。同じ施設の複数伝票は1件です。請求先と納品先の区別はCSVにないため、お客様名ごとに数えています。</li>
           <li>増減は色だけでなく「＋／−」と矢印でも示しています。</li>
         </ul>
       </details>
@@ -4745,7 +4745,7 @@ function ReformView({ data, rows, masters, setMasters, showToast }) {
         <div className="text-[11px] text-slate-600 leading-relaxed">
           対象期間：<span className="tabular-nums">{range.label}（{rangeDates}）</span> ／ 金額は税抜・返品／値引き反映後 ／
           住宅改修＝分類「住宅改修」「部材」と、工事と同じ伝票に載った手すりなど ／ 特定福祉用具＝分類「特定福祉用具」（シャワーチェア・ポータブルトイレなど）／
-          件数＝期間内に購入があったお客様の数 ／ 依頼元はお客様名（例：築上町包括　水ノ江）から取り出しています。違っていれば下の「依頼元の判定」で直せます。
+          件数＝期間内に購入があったお客様の数 ／ 依頼元はお客様名（例：見本町包括　例田）から取り出しています。違っていれば下の「依頼元の判定」で直せます。
         </div>
         {(noDataMonths.length > 0 || notedMonths.length > 0) && (
           <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-relaxed">
@@ -7975,7 +7975,7 @@ function SettingsView({ rows, masters, setRows, setMasters, setOffice, meta, set
         <div className="space-y-4">
           <div>{searchBox('お客様名で検索')}</div>
           <div className="text-[11px] text-slate-600 leading-relaxed">
-            「築上町包括　水ノ江」のような「依頼元（包括・居宅）＋個人名」の登録は、包括・居宅経由の個人として自動で「個人」に分けています（<span className="bg-violet-100 text-violet-700 font-bold px-1.5 py-0.5 rounded-full">包括・居宅経由</span> の印）。
+            「見本町包括　例田」のような「依頼元（包括・居宅）＋個人名」の登録は、包括・居宅経由の個人として自動で「個人」に分けています（<span className="bg-violet-100 text-violet-700 font-bold px-1.5 py-0.5 rounded-full">包括・居宅経由</span> の印）。
             施設として扱うものは「←施設へ」で戻せます（戻したものはそのまま残ります）。
           </div>
           <div className="grid md:grid-cols-2 gap-4">
