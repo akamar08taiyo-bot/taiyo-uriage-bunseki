@@ -271,3 +271,17 @@ test('価格改定：金額を出さない設定では価格の列も計算式�
   assert.ok(!strings(buildPriceRevisionXlsx(rev({ showDiff: false }))).includes('価格差'))
   assert.ok(!strings(buildPriceRevisionXlsx(rev({ showRate: false }))).includes('変動率'))
 })
+
+// ユーザーの指示「提案書・価格改定は色合いを変えてください。」（2026-12-02）：御見積書（販売見積書の原本）と同じ色合い。値上げ＝赤・値下げ＝緑は残す
+test('価格改定：印刷と Excel の色合いは御見積書と同じ（題は紺・薄い水色の帯・二重線、見出しは薄い水色、字と罫線は黒）', () => {
+  const html = buildPriceRevisionHtml(rev())
+  for (const t of ['color:#1F3864;background:#DDEEF9;border-bottom:3px double #1F3864;', 'background:#DDEEF9;color:#000000;', 'border:2px solid #000000;',
+    'background:#FEF2F2;color:#B91C1C;', 'background:#F0FDF4;color:#15803D;']) assert.ok(html.includes(t), '印刷 ' + t)
+  // 飾りの青（字・地・罫線）としま模様はもう使わない
+  assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ''), /#(1e3a8a|2563eb|3b82f6|60a5fa|93c5fd|bfdbfe|dbeafe|eff6ff|f0f7ff|f8fbff|1f2937|4b5563)\b/i)
+  const styles = buildPriceRevisionXlsx(rev())['xl/styles.xml']
+  const colors = new Set([...styles.matchAll(/rgb="FF([0-9A-F]{6})"/g)].map(x => x[1]))
+  assert.deepEqual([...colors].sort(), ['000000', '15803D', '1F3864', 'B91C1C', 'DDEEF9', 'F0FDF4', 'FEF2F2'])
+  assert.match(styles, /<bottom style="double"><color rgb="FF1F3864"\/>/) // 題の下の二重線
+  assert.match(styles, /style="medium"><color rgb="FF000000"\/>/)           // 表の外枠・見出しの下は太め
+})
