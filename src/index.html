@@ -7322,7 +7322,8 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
                   <div className="font-bold text-sm text-slate-800">{isQuote ? '見積明細' : '発注明細'}<span className="text-slate-600 font-normal ml-1.5">{draft.items.filter(it => !it.isSpacer).length}品目</span></div>
                   <div className="text-[11px] text-slate-600">{draft.facility} {isQuote ? '宛の御見積書' : '→ 当社宛の発注書'}</div>
                 </div>
-                {(isQuote ? draft.showTotal !== false : priceOn) && <span className="text-sm font-extrabold text-slate-800 tabular-nums shrink-0">{yen(total)}<span className="text-[10px] text-slate-600 font-bold ml-1">税抜</span></span>}
+                {/* 見積書は御見積書にいつも合計が出るので、画面の合計もいつも出す（発注書は金額表示中のとき） */}
+                {(isQuote || priceOn) && <span className="text-sm font-extrabold text-slate-800 tabular-nums shrink-0">{yen(total)}<span className="text-[10px] text-slate-600 font-bold ml-1">税抜</span></span>}
               </div>
               <div className="flex items-center gap-2 flex-wrap mt-2.5">
                 <button onClick={() => patch({ showCat: !(draft.showCat !== false) })}
@@ -7360,22 +7361,8 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
                   {draft.showItemNote ? <Eye size={15} /> : <EyeOff size={15} />}
                   商品備考{draft.showItemNote ? '表示中' : '非表示中'}
                 </button>
-                {isQuote && (
-                  <button onClick={() => patch({ showTotal: !(draft.showTotal !== false) })}
-                    title={draft.showTotal !== false ? '合計金額を非表示にする' : '合計金額を表示する'}
-                    className={"inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg border transition shrink-0 " +
-                      (draft.showTotal !== false ? 'border-sky-300 bg-sky-50 text-sky-700' : 'border-slate-200 text-slate-600 hover:bg-slate-100')}>
-                    {draft.showTotal !== false ? <Eye size={15} /> : <EyeOff size={15} />}
-                    合計{draft.showTotal !== false ? '表示中' : '非表示中'}
-                  </button>
-                )}
-                {isQuote && priceOn && (
-                  <label className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none shrink-0">
-                    <input type="checkbox" checked={!!draft.taxIncluded} onChange={e => patch({ taxIncluded: e.target.checked })}
-                      className="w-3.5 h-3.5 accent-sky-600 cursor-pointer" />
-                    税込表示
-                  </label>
-                )}
+                {/* 見積書の「合計」表示・「税込表示」の切り替えは出さない：御見積書（taiyo-estimate.js の原本の形）は御見積合計（税込）と合計の表がいつも出るので、
+                    切り替えても何も変わらないため（2026-12-02）。保存済みの showTotal・taxIncluded の値はそのまま残す */}
               </div>
             </div>
             <div className="overflow-x-auto">
