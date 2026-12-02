@@ -2244,7 +2244,8 @@ const QUOTE_NOTE_LABEL = /^[・･\-*\s]*(納期|お?支払条件|(?:見積)?有
 // DocComposer の docModel()（見積書）→ TaiyoEstimate に渡す見積書の中身。
 // 件名＝表題を初めの「御　見　積　書」から変えたときだけ。備考の「支払条件：」はお支払条件、「有効期限：」は見積有効期限、
 // 「納期：」は備考の1行目へ。カテゴリは見出しの行（カテゴリ表示中で、前の商品と変わったとき）。商品備考は品名の2行目（画面の「商品名の下に印刷」のとおり）、
-// 入数は備考の欄（K）に「入数 n」。空白の行は空の見出しの行。消費税は合計の10%を切り捨て（これまでの御見積書・画面と同じ）
+// 入数は備考の欄（K）に「入数 n」。空白の行は空の見出しの行。消費税は合計の10%を切り捨て（これまでの御見積書・画面と同じ）。
+// 画面の「合計」が非表示中（初めの設定。明細だけを渡す場面が多い）なら、御見積合計と合計の表の数を空ける（showTotal: false。明細の金額は出す）
 function buildQuoteEstimateDoc(m) {
   const o = officeByName(m.office);
   const title = String(m.title || '').trim();
@@ -2289,7 +2290,7 @@ function buildQuoteEstimateDoc(m) {
       company: '太陽シルバーサービス株式会社', office: o ? o.name : '', manager: o ? o.chief : '', postal: o ? o.zip : '', address: o ? o.addr : '',
       tel: o ? o.tel : '', fax: o ? o.fax : '', regNo: QUOTE_REG_NO, staff: m.repName || '',
     },
-    items, notes, tax: 'totalFloor', maxPages: 10,
+    items, notes, tax: 'totalFloor', maxPages: 10, showTotal: !!m.showTotal,
   };
 }
 
@@ -7322,8 +7323,7 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
                   <div className="font-bold text-sm text-slate-800">{isQuote ? '見積明細' : '発注明細'}<span className="text-slate-600 font-normal ml-1.5">{draft.items.filter(it => !it.isSpacer).length}品目</span></div>
                   <div className="text-[11px] text-slate-600">{draft.facility} {isQuote ? '宛の御見積書' : '→ 当社宛の発注書'}</div>
                 </div>
-                {/* 見積書は御見積書にいつも合計が出るので、画面の合計もいつも出す（発注書は金額表示中のとき） */}
-                {(isQuote || priceOn) && <span className="text-sm font-extrabold text-slate-800 tabular-nums shrink-0">{yen(total)}<span className="text-[10px] text-slate-600 font-bold ml-1">税抜</span></span>}
+                {(isQuote ? draft.showTotal !== false : priceOn) && <span className="text-sm font-extrabold text-slate-800 tabular-nums shrink-0">{yen(total)}<span className="text-[10px] text-slate-600 font-bold ml-1">税抜</span></span>}
               </div>
               <div className="flex items-center gap-2 flex-wrap mt-2.5">
                 <button onClick={() => patch({ showCat: !(draft.showCat !== false) })}
@@ -7361,8 +7361,17 @@ function DocComposer({ docType, data, masters, draft, setDraft, docs, setDocs, s
                   {draft.showItemNote ? <Eye size={15} /> : <EyeOff size={15} />}
                   商品備考{draft.showItemNote ? '表示中' : '非表示中'}
                 </button>
-                {/* 見積書の「合計」表示・「税込表示」の切り替えは出さない：御見積書（taiyo-estimate.js の原本の形）は御見積合計（税込）と合計の表がいつも出るので、
-                    切り替えても何も変わらないため（2026-12-02）。保存済みの showTotal・taxIncluded の値はそのまま残す */}
+                {isQuote && (
+                  <button onClick={() => patch({ showTotal: !(draft.showTotal !== false) })}
+                    title={draft.showTotal !== false ? '合計金額を非表示にする' : '合計金額を表示する'}
+                    className={"inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg border transition shrink-0 " +
+                      (draft.showTotal !== false ? 'border-sky-300 bg-sky-50 text-sky-700' : 'border-slate-200 text-slate-600 hover:bg-slate-100')}>
+                    {draft.showTotal !== false ? <Eye size={15} /> : <EyeOff size={15} />}
+                    合計{draft.showTotal !== false ? '表示中' : '非表示中'}
+                  </button>
+                )}
+                {/* 見積書の「税込表示」の切り替えは出さない：御見積書（taiyo-estimate.js の原本の形）は税抜・消費税・税込をいつも並べて出すので、
+                    切り替えても何も変わらないため（2026-12-02）。保存済みの taxIncluded の値はそのまま残す */}
               </div>
             </div>
             <div className="overflow-x-auto">

@@ -91,6 +91,8 @@ test('御見積書：宛名・見積番号・日付・会社の欄・お支払�
   })
   assert.equal(doc.tax, 'totalFloor')
   assert.equal(doc.maxPages, 10)
+  assert.equal(doc.showTotal, true) // 画面の「合計」が表示中
+  assert.equal(buildQuoteEstimateDoc(quote({ showTotal: false })).showTotal, false)
   // 表題を変えたら件名。備考に見出しのない行は順のまま、「納期：」は1行目へ。支払条件の行がなければ原本の「ご相談のうえ」、有効期限の行がなければいつもの文
   const d2 = buildQuoteEstimateDoc(quote({ title: '介護用品のお見積り', note: '配送料は無料です\n・納期：3営業日\n価格は税抜です' }))
   assert.equal(d2.subject, '介護用品のお見積り')
@@ -167,6 +169,18 @@ test('御見積書：Excel に宛名・見積番号・会社の欄・明細・�
   assert.equal(TaiyoEstimate.pageCount(many), 2)
   assert.equal(TaiyoEstimate.overflow(many), 0)
   assert.match(unzip(TaiyoEstimate.xlsx(many))['xl/workbook.xml'], /見積書!\$A\$1:\$K\$(1[0-9]{2})</)
+})
+
+test('御見積書：画面の「合計」が非表示中なら、御見積合計と合計の表の数は空け、明細の金額は出す', () => {
+  const xml = sheetOf(unzip(TaiyoEstimate.xlsx(buildQuoteEstimateDoc(quote({ showTotal: false })))))
+  for (const ref of ['E21', 'C46', 'E46', 'C47', 'E47']) {
+    const c = cellOf(xml, ref)
+    assert.ok(!c || (c.f === null && c.v === null && !c.text), ref + ' は空')
+  }
+  assert.deepEqual([cellOf(xml, 'F24').v, cellOf(xml, 'H24').v, cellOf(xml, 'I24').v], [10, 680, 6800])
+  // 表示中なら数が出る
+  const on = sheetOf(unzip(TaiyoEstimate.xlsx(buildQuoteEstimateDoc(quote({ showTotal: true })))))
+  assert.equal(cellOf(on, 'E21').v, 19360)
 })
 
 test('御見積書：備考が5行を超える・明細が10ページに入らないときは数がわかる（画面で知らせる）', () => {
