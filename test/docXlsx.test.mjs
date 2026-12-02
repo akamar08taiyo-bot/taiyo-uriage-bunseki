@@ -193,9 +193,10 @@ test('御見積書：備考が5行を超える・明細が10ページに入ら�
 })
 
 test('御見積書：部品の taiyo-estimate.js を読み込み、ビルドした index.html にも残っている', () => {
-  const tag = '<script src="taiyo-estimate.js"></script>'
-  assert.ok(src.includes(tag))
-  assert.ok(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes(tag))
+  // ?v= は部品を入れ替えたときのキャッシュよけ（版ごとに変える）
+  const tag = /<script src="taiyo-estimate\.js(\?v=[\w.-]+)?"><\/script>/
+  assert.match(src, tag)
+  assert.match(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), tag)
   assert.equal(typeof TaiyoEstimate.openPrint, 'function')
   assert.equal(typeof TaiyoEstimate.pdf, 'function')
   assert.equal(typeof TaiyoEstimate.saveXlsx, 'function')
